@@ -1,0 +1,52 @@
+/* AI Shorts Studio — global styles */
+:root {
+  --accent: #7c5cff;
+  --accent2: #22d3ee;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #2c3143; border-radius: 8px; border: 2px solid #0e0f16; }
+::-webkit-scrollbar-thumb:hover { background: #3a4059; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Resizable panel gutters */
+.gutter-v { cursor: col-resize; }
+.gutter-h { cursor: row-resize; }
+.gutter-v:hover, .gutter-h:hover { background: var(--accent) !important; }
+
+/* Subtle grid bg */
+.bg-grid {
+  background-image: radial-gradient(rgba(124,92,255,0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Fade / slide utility */
+@keyframes floatIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.anim-in { animation: floatIn .22s ease both; }
+
+/* TikTok caption preview */
+.caption-word { transition: transform .12s ease, color .12s ease; display: inline-block; }
+.caption-word.active { transform: scale(1.18); }
+
+/* Range slider */
+input[type="range"] { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 4px; background: #2c3143; outline: none; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid #0e0f16; }
+input[type="range"]::-moz-range-thumb { width: 15px; height: 15px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid #0e0f16; }
+
+/* Toast */
+.toast-enter { animation: floatIn .2s ease both; }
+
+/* Timeline clip */
+.tl-clip { cursor: grab; user-select: none; }
+.tl-clip:active { cursor: grabbing; }
+
+/* RTL support for Arabic captions */
+[dir="rtl"] { font-family: 'Cairo', 'Inter', sans-serif; }
+
+.mono { font-variant-numeric: tabular-nums; }
