@@ -98,7 +98,7 @@ js/
 ---
 
 ## ⚠️ Known Limitations
-- ffmpeg.wasm is **slower than native FFmpeg** and constrained by browser memory — best for Shorts ≤ 60s.
+- Uses **ffmpeg.wasm 0.11 + single-thread core (`@ffmpeg/core-st`)** so it runs **without SharedArrayBuffer / COOP-COEP headers** (works on plain static hosting). Single-thread is a bit slower than multi-thread but reliable everywhere — best for Shorts ≤ 60s.
 - Gemini API key lives in the browser (fine for personal use; **not** for public multi-user).
 - Media blobs are not persisted across reloads (project metadata/plan is).
 - Model names like `gemini-3.x` come from your spec; the **live fetch shows whatever your key actually returns**.

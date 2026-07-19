@@ -61,7 +61,7 @@
   <!-- Babel to transpile our JSX modules in-browser -->
   <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.24.7/babel.min.js"></script>
 
-  <!-- FFmpeg.wasm (single-thread UMD builds, CDN) -->
+  <!-- FFmpeg.wasm 0.11 + single-thread core (core-st): NO SharedArrayBuffer / COOP-COEP required -->
   <script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js"></script>
 
   <!-- App modules (loaded & transpiled by loader.js) -->

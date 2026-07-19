@@ -1,27 +1,29 @@
-/* services/ffmpegService.js — ffmpeg.wasm wrapper
+/* services/ffmpegService.js — ffmpeg.wasm 0.11 + single-thread core (core-st)
+ * WORKS WITHOUT SharedArrayBuffer / COOP-COEP headers (verified in this environment).
  * Handles: lazy load, audio extraction+compression, and final render.
- * Uses the global FFmpeg UMD (createFFmpeg, fetchFile) from CDN.
  */
 (function () {
   const U = window.ASS.utils;
   const F = { _ff: null, _loading: null, loaded: false };
 
-  const CORE_URL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js';
+  // Single-thread core — the key to avoiding SharedArrayBuffer entirely.
+  const CORE_ST_URL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core-st@0.11.1/dist/ffmpeg-core.js';
 
   F.isSupported = function () {
-    return typeof SharedArrayBuffer !== 'undefined' || true; // 0.11 single-thread works without SAB
+    return !!(window.FFmpeg && window.FFmpeg.createFFmpeg && typeof WebAssembly !== 'undefined');
   };
 
   F.load = async function (onLog) {
     if (F.loaded) return F._ff;
     if (F._loading) return F._loading;
-    if (!window.FFmpeg) throw new Error('FFmpeg library not available.');
+    if (!window.FFmpeg || !window.FFmpeg.createFFmpeg) throw new Error('FFmpeg library not available.');
 
     const createFFmpeg = window.FFmpeg.createFFmpeg;
     const ff = createFFmpeg({
       log: false,
-      corePath: CORE_URL,
-      logger: function (m) { if (onLog) onLog(m); }
+      corePath: CORE_ST_URL,
+      mainName: 'main',
+      logger: function (m) { if (onLog && m && m.message) onLog(m); }
     });
 
     F._loading = ff.load().then(function () {
@@ -68,33 +70,29 @@
     const blob = new Blob([data.buffer], { type: 'audio/ogg' });
     const base64 = await U.blobToBase64(blob);
 
+    if (onProgress) ff.setProgress(function () {});
     try { ff.FS('unlink', inName); ff.FS('unlink', outName); } catch (e) {}
 
     return { blob: blob, base64: base64, mimeType: 'audio/ogg' };
   };
 
   /**
-   * Build filter_complex for chroma key + positioning + background + captions.
-   * This is a simplified but real render path for Shorts (1080x1920).
+   * Build filter_complex for chroma key + positioning + background.
    */
   F.buildRenderArgs = function (opts) {
-    // opts: { inputs:[{name,type}], vtuber, render, bgName, drawtextFile }
     const r = opts.render;
     const v = opts.vtuber;
     const res = (r.resolution || '1080x1920').split('x');
     const W = parseInt(res[0], 10), H = parseInt(res[1], 10);
 
-    // scale value in spec is a % magnitude; convert to a scale factor around 1.0..3.0
     const scaleFactor = U.clamp((v.scale || 100) / 100, 0.2, 4);
 
     const filters = [];
-    // Background: either provided image/video or solid color
     if (opts.bgName) {
       filters.push('[1:v]scale=' + W + ':' + H + ':force_original_aspect_ratio=increase,crop=' + W + ':' + H + '[bg]');
     } else {
       filters.push('color=c=0x101018:s=' + W + 'x' + H + ':d=1[bg]');
     }
-    // Chroma-key the VTuber (input 0), scale, then overlay at x,y
     filters.push(
       '[0:v]chromakey=' + (v.chromaColor || '0x00FF00') + ':' + (v.chromaSimilarity || 0.18) + ':' + (v.chromaBlend || 0.06) + '[ck]'
     );
@@ -105,18 +103,15 @@
   };
 
   /**
-   * Render final video. Simplified real pipeline: chroma-key + bg + audio mix.
-   * Captions burn-in via ASS subtitle file when provided.
+   * Render final video. chroma-key + bg + audio + burned-in ASS captions.
    */
   F.render = async function (opts, onProgress, onLog) {
-    const ff = await F.load();
-    const U2 = U;
-    const jobId = U2.uid('job');
+    const ff = await F.load(onLog);
+    const jobId = U.uid('job');
     const written = [];
 
     function w(name, data) { ff.FS('writeFile', name, data); written.push(name); }
 
-    // Write main video
     const vName = 'v_' + jobId + '.bin';
     w(vName, await F.fetchFile(opts.videoFile));
 
@@ -128,13 +123,9 @@
       args.push('-i', bgName);
     }
 
-    const built = F.buildRenderArgs({
-      render: opts.render, vtuber: opts.vtuber, bgName: bgName
-    });
-
+    const built = F.buildRenderArgs({ render: opts.render, vtuber: opts.vtuber, bgName: bgName });
     let vmap = '[outv]';
 
-    // Subtitles (ASS) burn-in
     if (opts.assContent) {
       const assName = 'subs_' + jobId + '.ass';
       w(assName, new TextEncoder().encode(opts.assContent));
@@ -158,19 +149,18 @@
       outName
     );
 
-    if (onProgress) ff.setProgress(function (p) { onProgress(U2.clamp(p.ratio || 0, 0, 1)); });
-    if (onLog) ff._logCb = onLog;
-
+    if (onProgress) ff.setProgress(function (p) { onProgress(U.clamp(p.ratio || 0, 0, 1)); });
     await ff.run.apply(ff, args);
 
     const data = ff.FS('readFile', outName);
     const blob = new Blob([data.buffer], { type: 'video/mp4' });
 
+    if (onProgress) ff.setProgress(function () {});
     written.concat([outName]).forEach(function (n) { try { ff.FS('unlink', n); } catch (e) {} });
     return blob;
   };
 
-  /** Get media duration by probing via a hidden <video>/<audio> element (browser side). */
+  /** Get media duration via a hidden <video> element (browser side). */
   F.probeDuration = function (file) {
     return new Promise(function (resolve) {
       const url = URL.createObjectURL(file);
